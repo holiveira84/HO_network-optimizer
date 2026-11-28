@@ -18,7 +18,7 @@ LXC dedicada no Proxmox (`pve`, 192.168.2.112), **VMID 118**, Debian 12, Docker 
 (`nesting=1,keyctl=1`, unprivileged), disco **inteiramente no `tank1`** (não no SSD/`local-lvm` —
 política da casa: o SSD é só para o sistema Proxmox).
 
-- **Acesso:** http://192.168.2.224:8042 (LAN apenas, IP fixo desde 2026-09-21)
+- **Acesso:** http://192.168.100.224:8042 (LAN apenas; VLAN 100 Servidores desde 2026-11-23, antes 192.168.2.224)
 - **Imagem:** `ghcr.io/ozark-connect/network-optimizer:latest`
 - **Autenticação:** password fixa via variável de ambiente `APP_PASSWORD` (não o fluxo de password
   auto-gerada da instalação oficial)
@@ -37,7 +37,7 @@ repositório (só o serviço principal `network-optimizer`, sem o sidecar de spe
 ```bash
 docker run -d --name network-optimizer \
   -e TZ=Europe/Lisbon \
-  -e HOST_IP=192.168.2.224 \
+  -e HOST_IP=192.168.100.224 \
   -e Iperf3Server__Enabled=true \
   -p 8042:8042 \
   -p 5201:5201 -p 5201:5201/udp \
@@ -97,12 +97,12 @@ NetworkOptimizer descreve:
 
 - **Browser Speed Test (OpenSpeedTest):** container sidecar dedicado
   `ghcr.io/ozark-connect/speedtest:latest` (fork customizado do OpenSpeedTest que envia os
-  resultados automaticamente para o NetworkOptimizer), a correr em `http://192.168.2.224:3005`.
+  resultados automaticamente para o NetworkOptimizer), a correr em `http://192.168.100.224:3005`.
   Qualquer dispositivo na LAN abre a página e clica "Start" — o resultado aparece no "Test History"
   do painel principal, identificado pelo IP de origem e associado ao cliente UniFi correspondente.
   ```bash
   docker run -d --name network-optimizer-speedtest \
-    -e TZ=Europe/Lisbon -e HOST_IP=192.168.2.224 -e OPENSPEEDTEST_PORT=3005 \
+    -e TZ=Europe/Lisbon -e HOST_IP=192.168.100.224 -e OPENSPEEDTEST_PORT=3005 \
     -p 3005:3000 --restart=unless-stopped \
     --sysctl net.ipv4.tcp_rmem="4096 131072 33554432" \
     --sysctl net.ipv4.tcp_wmem="4096 65536 33554432" \
@@ -208,3 +208,14 @@ secção `unifi` (`RESOLVIDO_dns_leak_prevention_2026-09-21`, `RESOLVIDO_dot_lea
 - ⏳ Modem/ONT não configurado (IP de gestão não encontrado)
 - ⏳ Resto dos achados "Recommended" do audit (maioritariamente dispositivos IoT/câmara na VLAN
   errada) — não urgente
+
+## 2026-11-28 — containers recriados com o IP novo
+Depois da mudança para a VLAN 100 (23/11), os 2 containers continuavam com `HOST_IP=192.168.2.224`:
+o speedtest em `:3005` redirecionava o browser para o IP antigo. Os dois foram recriados com os
+mesmos `docker run` de cima, agora com `HOST_IP=192.168.100.224` (mesma imagem local, sem pull;
+dados em `/opt/networkoptimizer` intactos). Os antigos ficaram parados como
+`network-optimizer-old-20261128` e `network-optimizer-speedtest-old-20261128` (`--restart=no`),
+para reverter se for preciso; apagar com `docker rm` depois de uns dias estável.
+Verificado: painel `healthy`, "Successfully connected to UniFi controller", `:3005` → 200 sem
+redirecionar, dados SNMP dos switches OK. A VLAN 100 tem zona de firewall própria `Servidores`
+desde 28/11 (ver `HO_rede-casa`).
